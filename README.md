@@ -1,6 +1,54 @@
 # RelayDesk
 
+![Assign a billing ticket, add an internal note and approve a policy-backed reply under concurrent API load](demo.gif)
+
+**30-second walkthrough** · Assign a billing ticket, add an internal note and approve a policy-backed reply. The counter tracks a separate local load driver sending four concurrent GET requests to `/api` every 200 ms. It recorded **600 successful reads and 0 errors** while the browser performed the workflow. This is a demonstration with seeded in-memory data, not a capacity test.
+
 A local support inbox for teams that need to check a policy before answering a customer. Agents can inspect the exact article behind a proposed response, edit it, assign the case or ask a specialist for help.
+
+## Start in one command
+
+From the repository root, use [uv](https://docs.astral.sh/uv/) with the committed [lockfile](uv.lock).
+
+```sh
+uv run --frozen python server.py
+```
+
+Open [the local workspace](http://127.0.0.1:8101). The demo binds to loopback. For authenticated deployment, see the [Dockerfile](Dockerfile) and [operations guide](OPERATIONS.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    T[Ticket or article] --> A[Flask API on Waitress]
+    A --> V[Roles and input checks]
+    V --> W[Version and retry checks]
+    W --> D[(SQLite WAL)]
+    D -->|Articles| I[Shared BM25 index]
+    D -->|Tickets| R[Rank evidence]
+    I --> R
+    R --> Q{Clear match?}
+    Q -->|Yes| S[Source-backed draft]
+    Q -->|No| M[Manual review]
+    S --> U[JSON to agent inbox]
+    M --> U
+    U -->|Approve or escalate| A
+```
+
+## Benchmarks
+
+| Retrieval for seven tickets | Median | p95 | Correct policy decisions |
+| --- | ---: | ---: | ---: |
+| Rebuild BM25 for each ticket | 0.3028 ms | 0.3220 ms | 7/7 |
+| Share one index per refresh | 0.0965 ms | 0.1046 ms | 7/7 |
+
+The shared index cut median retrieval time by **68%**. Both paths include indexing and ranking six articles. The script checks identical responses and compares six policy matches and one abstention with hand-set labels. These seven fictional cases are a regression check, too few to estimate real-world accuracy. Timing excludes SQLite, HTTP and rendering.
+
+Run [benchmark.py](benchmark.py) with `uv run --frozen python benchmark.py`. Measured on CPython 3.13.9.
+
+**Method** · Apple M1, macOS ARM64, CPU only. No GPU or VRAM required. Each path runs 50 warm-ups and 500 timed samples in alternating order. The p95 is the 475th sorted observation. Results vary by host.
+
+## Interface
 
 ![Support ticket with draft and matched knowledge article](preview.png)
 

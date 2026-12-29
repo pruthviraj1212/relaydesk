@@ -17,23 +17,35 @@ def terms(text):
     }
 
 
-def suggest(ticket, articles):
-    query = terms(ticket["subject"] + " " + ticket["body"])
+def build_index(articles):
     docs = [
         re.findall(r"[a-z0-9]+", (a["title"] + " " + a["body"]).lower())
         for a in articles
     ]
     mean = sum(map(len, docs)) / max(1, len(docs)) or 1
     freq = Counter(term for doc in docs for term in set(doc))
+    return (
+        [(article, Counter(doc), len(doc)) for article, doc in zip(articles, docs)],
+        mean,
+        freq,
+    )
+
+
+def suggest(ticket, articles):
+    return search(ticket, build_index(articles))
+
+
+def search(ticket, index):
+    docs, mean, freq = index
+    query = terms(ticket["subject"] + " " + ticket["body"])
     ranked = []
-    for article, doc in zip(articles, docs):
-        counts = Counter(doc)
+    for article, counts, length in docs:
         hits = query.intersection(counts)
         score = sum(
             log(1 + (len(docs) - freq[t] + 0.5) / (freq[t] + 0.5))
             * counts[t]
             * 2.2
-            / (counts[t] + 1.2 * (0.25 + 0.75 * len(doc) / mean))
+            / (counts[t] + 1.2 * (0.25 + 0.75 * length / mean))
             for t in sorted(hits)
         )
         if len(hits) >= 2 and score >= 1:

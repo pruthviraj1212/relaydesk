@@ -5,7 +5,7 @@ import secrets
 import threading
 from flask import Flask, request, g, send_from_directory
 from pathlib import Path
-from retrieval import suggest
+from retrieval import build_index, search
 
 ROOT = Path(__file__).parent
 SCHEMA = """
@@ -86,8 +86,9 @@ def connect(path):
 def state(db):
     articles = list(map(dict, db.execute("select * from articles")))
     tickets = list(map(dict, db.execute("select * from tickets order by id desc")))
+    index = build_index(articles)
     for t in tickets:
-        t.update(suggest(t, articles))
+        t.update(search(t, index))
         t["events"] = list(
             map(
                 dict,
