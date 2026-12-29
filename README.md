@@ -4,6 +4,10 @@ A local support inbox for teams that need to check a policy before answering a c
 
 ![Support ticket with draft and matched knowledge article](preview.png)
 
+[Mobile preview](mobile.png)
+
+Use **J** and **K** to move between tickets, **/** to search and **R** to focus the draft. On mobile, tap a conversation to read it, then use Inbox to return to the list.
+
 ## Run locally
 
 Python 3.11+ with SQLite, Flask and Waitress. No external AI service required.
